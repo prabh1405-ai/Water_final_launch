@@ -16,6 +16,7 @@ import { Route as PaymentsRouteImport } from './routes/payments'
 import { Route as PendingRouteImport } from './routes/pending'
 import { Route as CustomersIndexRouteImport } from './routes/customers.index'
 import { Route as CustomersIdRouteImport } from './routes/customers.$id'
+import { Route as CustomersGroupsRouteImport } from './routes/customers.groups'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const CustomersIdRoute = CustomersIdRouteImport.update({
   path: '/customers/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomersGroupsRoute = CustomersGroupsRouteImport.update({
+  id: '/customers/groups',
+  path: '/customers/groups',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/payments': typeof PaymentsRoute
   '/pending': typeof PendingRoute
   '/customers/$id': typeof CustomersIdRoute
+  '/customers/groups': typeof CustomersGroupsRoute
   '/customers/': typeof CustomersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/payments': typeof PaymentsRoute
   '/pending': typeof PendingRoute
   '/customers/$id': typeof CustomersIdRoute
+  '/customers/groups': typeof CustomersGroupsRoute
   '/customers': typeof CustomersIndexRoute
 }
 export interface FileRoutesById {
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/payments': typeof PaymentsRoute
   '/pending': typeof PendingRoute
   '/customers/$id': typeof CustomersIdRoute
+  '/customers/groups': typeof CustomersGroupsRoute
   '/customers/': typeof CustomersIndexRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/pending'
     | '/customers/$id'
+    | '/customers/groups'
     | '/customers/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/pending'
     | '/customers/$id'
+    | '/customers/groups'
     | '/customers'
   id:
     | '__root__'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/pending'
     | '/customers/$id'
+    | '/customers/groups'
     | '/customers/'
   fileRoutesById: FileRoutesById
 }
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   PaymentsRoute: typeof PaymentsRoute
   PendingRoute: typeof PendingRoute
   CustomersIdRoute: typeof CustomersIdRoute
+  CustomersGroupsRoute: typeof CustomersGroupsRoute
   CustomersIndexRoute: typeof CustomersIndexRoute
 }
 
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomersIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customers/groups': {
+      id: '/customers/groups'
+      path: '/customers/groups'
+      fullPath: '/customers/groups'
+      preLoaderRoute: typeof CustomersGroupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaymentsRoute: PaymentsRoute,
   PendingRoute: PendingRoute,
   CustomersIdRoute: CustomersIdRoute,
+  CustomersGroupsRoute: CustomersGroupsRoute,
   CustomersIndexRoute: CustomersIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -178,16 +179,35 @@ function CustomersPage() {
   const data = useData();
   const [q, setQ] = useState("");
 
-  const rows = useMemo(() => {
+  const sections = useMemo(() => {
     const list = filterCustomersByAlphabet(data.customers, q);
-    return list.map((c) => ({ c, pending: pendingFor(data, c) }));
+    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    const grouped = new Map<string, { c: (typeof list)[number]; pending: number }[]>();
+    for (const customer of list) {
+      const initial = customer.name.trim().charAt(0).toUpperCase();
+      const letter = /^[A-Z]$/.test(initial) ? initial : "#";
+      const group = grouped.get(letter) ?? [];
+      group.push({ c: customer, pending: pendingFor(data, customer) });
+      grouped.set(letter, group);
+    }
+    return [...grouped].map(([letter, rows]) => ({ letter, rows }));
   }, [data, q]);
+  const availableLetters = new Set(sections.map(({ letter }) => letter));
+  const rowCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
-        <AddCustomerDialog />
+        <div className="flex items-center gap-2">
+          <AddCustomerDialog />
+          <Link to="/customers/groups">
+            <Button className="h-11" variant="outline" title="Create customer group">
+              <UserRoundPlus aria-hidden="true" />
+              <span>Groups</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <Input
@@ -197,44 +217,89 @@ function CustomersPage() {
         onChange={(e) => setQ(e.target.value)}
       />
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="px-4 py-3 font-medium">Company</th>
-              <th className="px-4 py-3 font-medium">Contact</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 text-right font-medium">Pending</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ c, pending }) => (
-              <tr key={c.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3 font-medium">{c.name}</td>
-                <td className="px-4 py-3 text-muted-foreground">{c.contact || "—"}</td>
-                <td className="px-4 py-3 text-muted-foreground">{c.phone || "—"}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{rupees(pending)}</td>
-                <td className="px-4 py-3 text-right">
-                  <Link
-                    to="/customers/$id"
-                    params={{ id: c.id }}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    View
-                  </Link>
-                </td>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_2rem] items-start gap-2">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-muted-foreground">
+                <th className="px-4 py-3 font-medium">Company</th>
+                <th className="px-4 py-3 font-medium">Contact</th>
+                <th className="px-4 py-3 font-medium">Phone</th>
+                <th className="px-4 py-3 text-right font-medium">Pending</th>
+                <th className="px-4 py-3" />
               </tr>
+            </thead>
+            {sections.map(({ letter, rows }) => (
+              <tbody key={letter}>
+                <tr id={`customer-letter-${letter}`} className="scroll-mt-4 border-b border-border bg-muted/50">
+                  <th colSpan={5} className="px-4 py-2 text-left font-semibold">
+                    {letter}
+                  </th>
+                </tr>
+                {rows.map(({ c, pending }) => (
+                  <tr key={c.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 font-medium">{c.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{c.contact || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{c.phone || "—"}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{rupees(pending)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        to="/customers/$id"
+                        params={{ id: c.id }}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                  No customers found
-                </td>
-              </tr>
+            {rowCount === 0 && (
+              <tbody>
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                    No customers found
+                  </td>
+                </tr>
+              </tbody>
             )}
-          </tbody>
-        </table>
+          </table>
+        </div>
+        <nav aria-label="Jump to customer name" className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
+          {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map((letter) => (
+            <button
+              key={letter}
+              type="button"
+              disabled={!availableLetters.has(letter)}
+              aria-label={`Jump to ${letter}`}
+              onClick={() =>
+                document.getElementById(`customer-letter-${letter}`)?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                })
+              }
+              className="flex h-7 w-8 items-center justify-center rounded text-xs font-medium text-primary hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground/40"
+            >
+              {letter}
+            </button>
+          ))}
+          {availableLetters.has("#") && (
+            <button
+              type="button"
+              aria-label="Jump to other customer names"
+              onClick={() =>
+                document.getElementById("customer-letter-#")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                })
+              }
+              className="flex h-7 w-8 items-center justify-center rounded text-xs font-medium text-primary hover:bg-accent"
+            >
+              #
+            </button>
+          )}
+        </nav>
       </div>
 
       <PageNav current="/customers" />

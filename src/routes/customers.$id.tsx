@@ -381,9 +381,13 @@ function EditCustomerDialog({
       });
     } catch (error) {
       toast.error(
+<<<<<<< Updated upstream
         error instanceof Error
           ? `Could not update customer: ${error.message}`
           : "Could not update customer",
+=======
+        error instanceof Error ? `Could not update customer: ${error.message}` : "Could not update customer",
+>>>>>>> Stashed changes
       );
       setSaving(false);
       return;
