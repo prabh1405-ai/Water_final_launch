@@ -28,13 +28,9 @@ export function AppNav() {
       const { error } = await supabase.auth.signOut();
       if (error) toast.error(`Could not sign out: ${error.message}`);
     } catch (error) {
-<<<<<<< Updated upstream
-      toast.error(error instanceof Error ? `Could not sign out: ${error.message}` : "Could not sign out");
-=======
       toast.error(
         error instanceof Error ? `Could not sign out: ${error.message}` : "Could not sign out",
       );
->>>>>>> Stashed changes
     } finally {
       setSigningOut(false);
     }

@@ -55,10 +55,7 @@ export type WaterFillingRecord = {
 
 export type Data = {
   customers: Customer[];
-<<<<<<< Updated upstream
-=======
   customerGroups: CustomerGroup[];
->>>>>>> Stashed changes
   txns: Txn[];
   expenses: Expense[];
   waterFilling: WaterFillingRecord[];
@@ -218,10 +215,7 @@ export function getSeedExpenses(): Expense[] {
 
 const emptyData = (): Data => ({
   customers: [],
-<<<<<<< Updated upstream
-=======
   customerGroups: [],
->>>>>>> Stashed changes
   txns: [],
   expenses: [],
   waterFilling: [],
@@ -231,10 +225,7 @@ let data: Data = supabase
   ? emptyData()
   : {
       customers: seedCustomers,
-<<<<<<< Updated upstream
-=======
       customerGroups: [],
->>>>>>> Stashed changes
       txns: getSeedTxns(),
       expenses: getSeedExpenses(),
       waterFilling: [],
@@ -329,10 +320,7 @@ async function requireUserId() {
 }
 
 type CustomerRow = Database["public"]["Tables"]["ledger_customers"]["Row"];
-<<<<<<< Updated upstream
-=======
 type CustomerGroupRow = Database["public"]["Tables"]["ledger_customer_groups"]["Row"];
->>>>>>> Stashed changes
 type TransactionRow = Database["public"]["Tables"]["ledger_transactions"]["Row"];
 type ExpenseRow = Database["public"]["Tables"]["ledger_expenses"]["Row"];
 type WaterFillingRow = Database["public"]["Tables"]["ledger_water_filling"]["Row"];
@@ -347,8 +335,6 @@ async function upsertCustomer(customer: Customer) {
   if (error) throw error;
 }
 
-<<<<<<< Updated upstream
-=======
 async function upsertCustomerGroup(group: CustomerGroup) {
   if (!supabase) return;
   const userId = await requireUserId();
@@ -359,7 +345,6 @@ async function upsertCustomerGroup(group: CustomerGroup) {
   if (error) throw error;
 }
 
->>>>>>> Stashed changes
 async function upsertTransactions(txns: Txn[]) {
   if (!supabase || txns.length === 0) return;
   const userId = await requireUserId();
@@ -405,10 +390,19 @@ export async function addCustomer(c: Omit<Customer, "id">) {
   persist();
 }
 
-<<<<<<< Updated upstream
 export async function updateCustomer(id: string, patch: Partial<Customer>) {
   load();
-=======
+  const customer = data.customers.find((item) => item.id === id);
+  if (!customer) return;
+  const updatedCustomer = { ...customer, ...patch };
+  await upsertCustomer(updatedCustomer);
+  data = {
+    ...data,
+    customers: data.customers.map((c) => (c.id === id ? updatedCustomer : c)),
+  };
+  persist();
+}
+
 export async function addCustomerGroup(name: string, customerIds: string[]) {
   load();
   const group: CustomerGroup = {
@@ -421,20 +415,6 @@ export async function addCustomerGroup(name: string, customerIds: string[]) {
   data = { ...data, customerGroups: [...data.customerGroups, group] };
   persist();
   return group.id;
-}
-
-export async function updateCustomer(id: string, patch: Partial<Customer>) {
-  load();
->>>>>>> Stashed changes
-  const customer = data.customers.find((item) => item.id === id);
-  if (!customer) return;
-  const updatedCustomer = { ...customer, ...patch };
-  await upsertCustomer(updatedCustomer);
-  data = {
-    ...data,
-    customers: data.customers.map((c) => (c.id === id ? updatedCustomer : c)),
-  };
-  persist();
 }
 
 export async function addTxn(t: Omit<Txn, "id" | "createdAt">, createdAt = Date.now()) {
@@ -529,24 +509,16 @@ export async function reloadData() {
     return;
   }
   await requireUserId();
-<<<<<<< Updated upstream
-  const [customers, txns, expenses, waterFilling] = await Promise.all([
-    fetchAllCustomers(),
-=======
   const [customers, customerGroups, txns, expenses, waterFilling] = await Promise.all([
     fetchAllCustomers(),
     fetchAllCustomerGroups(),
->>>>>>> Stashed changes
     fetchAllTransactions(),
     fetchAllExpenses(),
     fetchAllWaterFilling(),
   ]);
   data = {
     customers: customers.map(withoutOwner),
-<<<<<<< Updated upstream
-=======
     customerGroups: customerGroups.map(withoutOwner),
->>>>>>> Stashed changes
     txns: txns.map(withoutOwner),
     expenses: expenses.map(withoutOwner),
     waterFilling: waterFilling.map(withoutOwner),
@@ -555,8 +527,6 @@ export async function reloadData() {
   notify();
 }
 
-<<<<<<< Updated upstream
-=======
 async function fetchAllCustomerGroups(): Promise<CustomerGroupRow[]> {
   const rows: CustomerGroupRow[] = [];
   let offset = 0;
@@ -573,7 +543,6 @@ async function fetchAllCustomerGroups(): Promise<CustomerGroupRow[]> {
   }
 }
 
->>>>>>> Stashed changes
 const FETCH_PAGE_SIZE = 1000;
 
 async function fetchAllCustomers(): Promise<CustomerRow[]> {

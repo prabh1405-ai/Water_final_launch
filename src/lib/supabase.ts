@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Customer, Expense, Txn, WaterFillingRecord } from "@/lib/store";
+import type { Customer, CustomerGroup, Expense, Txn, WaterFillingRecord } from "@/lib/store";
 
 type RowWithOwner<T> = T & { user_id: string };
 type TableDefinition<Row, Insert> = {
@@ -15,6 +15,10 @@ export type Database = {
       ledger_customers: TableDefinition<
         RowWithOwner<Customer>,
         Omit<RowWithOwner<Customer>, "user_id"> & { user_id?: string }
+      >;
+      ledger_customer_groups: TableDefinition<
+        RowWithOwner<CustomerGroup>,
+        Omit<RowWithOwner<CustomerGroup>, "user_id"> & { user_id?: string }
       >;
       ledger_transactions: TableDefinition<
         RowWithOwner<Txn>,
