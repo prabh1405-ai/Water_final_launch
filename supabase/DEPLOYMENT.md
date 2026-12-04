@@ -10,9 +10,8 @@ the existing browser storage.
 1. Create a new Supabase project.
 2. In **SQL Editor**, review and run [`private-ledger.sql`](./private-ledger.sql).
    This creates new owner-scoped tables and does not touch the existing
-   `customers`, `transactions`, or `expenses` tables. If you have already run
-   it, rerun the updated script to create the customer-groups table and add any
-   new optional columns safely.
+   `customers`, `transactions`, or `expenses` tables. If the ledger tables
+   already exist, rerun the script to add any new optional columns safely.
 3. In **Authentication → Users**, create the single user who should sign in.
    Disable public signups in the project's Auth settings; signup is not
    provided in the app.

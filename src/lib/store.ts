@@ -15,13 +15,6 @@ export type Customer = {
   notes?: string;
 };
 
-export type CustomerGroup = {
-  id: string;
-  name: string;
-  customerIds: string[];
-  createdAt: number;
-};
-
 export type Txn = {
   id: string;
   customerId: string;
@@ -55,7 +48,6 @@ export type WaterFillingRecord = {
 
 export type Data = {
   customers: Customer[];
-  customerGroups: CustomerGroup[];
   txns: Txn[];
   expenses: Expense[];
   waterFilling: WaterFillingRecord[];
@@ -215,7 +207,6 @@ export function getSeedExpenses(): Expense[] {
 
 const emptyData = (): Data => ({
   customers: [],
-  customerGroups: [],
   txns: [],
   expenses: [],
   waterFilling: [],
@@ -225,7 +216,6 @@ let data: Data = supabase
   ? emptyData()
   : {
       customers: seedCustomers,
-      customerGroups: [],
       txns: getSeedTxns(),
       expenses: getSeedExpenses(),
       waterFilling: [],
@@ -251,7 +241,6 @@ function load() {
       }));
       data = {
         customers: migratedCustomers,
-        customerGroups: parsed.customerGroups ?? [],
         txns: parsed.txns ?? [],
         expenses: parsed.expenses ?? [],
         waterFilling: parsed.waterFilling ?? [],
@@ -259,7 +248,6 @@ function load() {
     } else {
       data = {
         customers: seedCustomers,
-        customerGroups: [],
         txns: getSeedTxns(),
         expenses: getSeedExpenses(),
         waterFilling: [],
@@ -320,7 +308,6 @@ async function requireUserId() {
 }
 
 type CustomerRow = Database["public"]["Tables"]["ledger_customers"]["Row"];
-type CustomerGroupRow = Database["public"]["Tables"]["ledger_customer_groups"]["Row"];
 type TransactionRow = Database["public"]["Tables"]["ledger_transactions"]["Row"];
 type ExpenseRow = Database["public"]["Tables"]["ledger_expenses"]["Row"];
 type WaterFillingRow = Database["public"]["Tables"]["ledger_water_filling"]["Row"];
@@ -332,16 +319,6 @@ async function upsertCustomer(customer: Customer) {
   const { error } = await supabase
     .from("ledger_customers")
     .upsert({ ...customer, user_id: userId });
-  if (error) throw error;
-}
-
-async function upsertCustomerGroup(group: CustomerGroup) {
-  if (!supabase) return;
-  const userId = await requireUserId();
-  if (!userId) return;
-  const { error } = await supabase
-    .from("ledger_customer_groups")
-    .upsert({ ...group, user_id: userId });
   if (error) throw error;
 }
 
@@ -401,20 +378,6 @@ export async function updateCustomer(id: string, patch: Partial<Customer>) {
     customers: data.customers.map((c) => (c.id === id ? updatedCustomer : c)),
   };
   persist();
-}
-
-export async function addCustomerGroup(name: string, customerIds: string[]) {
-  load();
-  const group: CustomerGroup = {
-    id: uid(),
-    name,
-    customerIds,
-    createdAt: Date.now(),
-  };
-  await upsertCustomerGroup(group);
-  data = { ...data, customerGroups: [...data.customerGroups, group] };
-  persist();
-  return group.id;
 }
 
 export async function addTxn(t: Omit<Txn, "id" | "createdAt">, createdAt = Date.now()) {
@@ -509,38 +472,20 @@ export async function reloadData() {
     return;
   }
   await requireUserId();
-  const [customers, customerGroups, txns, expenses, waterFilling] = await Promise.all([
+  const [customers, txns, expenses, waterFilling] = await Promise.all([
     fetchAllCustomers(),
-    fetchAllCustomerGroups(),
     fetchAllTransactions(),
     fetchAllExpenses(),
     fetchAllWaterFilling(),
   ]);
   data = {
     customers: customers.map(withoutOwner),
-    customerGroups: customerGroups.map(withoutOwner),
     txns: txns.map(withoutOwner),
     expenses: expenses.map(withoutOwner),
     waterFilling: waterFilling.map(withoutOwner),
   };
   loaded = true;
   notify();
-}
-
-async function fetchAllCustomerGroups(): Promise<CustomerGroupRow[]> {
-  const rows: CustomerGroupRow[] = [];
-  let offset = 0;
-  for (;;) {
-    const { data: page, error } = await supabase!
-      .from("ledger_customer_groups")
-      .select("*")
-      .order("createdAt", { ascending: true })
-      .range(offset, offset + FETCH_PAGE_SIZE - 1);
-    if (error) throw error;
-    if (page.length === 0) return rows;
-    rows.push(...page);
-    offset += page.length;
-  }
 }
 
 const FETCH_PAGE_SIZE = 1000;

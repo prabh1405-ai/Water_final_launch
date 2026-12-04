@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -201,12 +200,6 @@ function CustomersPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
         <div className="flex items-center gap-2">
           <AddCustomerDialog />
-          <Link to="/customers/groups">
-            <Button className="h-11" variant="outline" title="Create customer group">
-              <UserRoundPlus aria-hidden="true" />
-              <span>Groups</span>
-            </Button>
-          </Link>
         </div>
       </div>
 

@@ -18,15 +18,6 @@ create table if not exists public.ledger_customers (
 alter table public.ledger_customers
   add column if not exists "phoneAlt" text not null default '';
 
-create table if not exists public.ledger_customer_groups (
-  user_id uuid not null references auth.users (id) on delete cascade,
-  id text not null,
-  name text not null,
-  "customerIds" text[] not null default '{}',
-  "createdAt" bigint not null,
-  primary key (user_id, id)
-);
-
 create table if not exists public.ledger_transactions (
   user_id uuid not null references auth.users (id) on delete cascade,
   id text not null,
@@ -78,26 +69,19 @@ create index if not exists ledger_water_filling_owner_date_idx
   on public.ledger_water_filling (user_id, date);
 
 alter table public.ledger_customers enable row level security;
-alter table public.ledger_customer_groups enable row level security;
 alter table public.ledger_transactions enable row level security;
 alter table public.ledger_expenses enable row level security;
 alter table public.ledger_water_filling enable row level security;
 
-revoke all on public.ledger_customers, public.ledger_customer_groups, public.ledger_transactions,
+revoke all on public.ledger_customers, public.ledger_transactions,
   public.ledger_expenses, public.ledger_water_filling from anon;
-grant select, insert, update, delete on public.ledger_customers, public.ledger_customer_groups,
+grant select, insert, update, delete on public.ledger_customers,
   public.ledger_transactions, public.ledger_expenses,
   public.ledger_water_filling to authenticated;
 
 drop policy if exists "private ledger customers" on public.ledger_customers;
 create policy "private ledger customers"
   on public.ledger_customers for all to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
-
-drop policy if exists "private ledger customer groups" on public.ledger_customer_groups;
-create policy "private ledger customer groups"
-  on public.ledger_customer_groups for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
