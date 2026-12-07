@@ -210,13 +210,18 @@ function CustomersPage() {
         onChange={(e) => setQ(e.target.value)}
       />
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_2rem] items-start gap-2">
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-sm">
+      <div className="mt-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_3rem]">
+        <div className="min-w-0 overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full text-sm sm:table-fixed">
+            <colgroup>
+              <col className="sm:w-[44%]" />
+              <col className="sm:w-[26%]" />
+              <col className="sm:w-[20%]" />
+              <col className="sm:w-[10%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="px-4 py-3 font-medium">Company</th>
-                <th className="px-4 py-3 font-medium">Contact</th>
                 <th className="px-4 py-3 font-medium">Phone</th>
                 <th className="px-4 py-3 text-right font-medium">Pending</th>
                 <th className="px-4 py-3" />
@@ -225,14 +230,13 @@ function CustomersPage() {
             {sections.map(({ letter, rows }) => (
               <tbody key={letter}>
                 <tr id={`customer-letter-${letter}`} className="scroll-mt-4 border-b border-border bg-muted/50">
-                  <th colSpan={5} className="px-4 py-2 text-left font-semibold">
+                  <th colSpan={4} className="px-4 py-2 text-left font-semibold">
                     {letter}
                   </th>
                 </tr>
                 {rows.map(({ c, pending }) => (
                   <tr key={c.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{c.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{c.contact || "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{c.phone || "—"}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{rupees(pending)}</td>
                     <td className="px-4 py-3 text-right">
@@ -251,7 +255,7 @@ function CustomersPage() {
             {rowCount === 0 && (
               <tbody>
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
                     No customers found
                   </td>
                 </tr>
@@ -259,7 +263,10 @@ function CustomersPage() {
             )}
           </table>
         </div>
-        <nav aria-label="Jump to customer name" className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
+        <nav
+          aria-label="Jump to customer name"
+          className="order-first sticky top-2 z-10 flex max-w-full shrink-0 flex-row items-center gap-1 overflow-x-auto rounded-md border border-border bg-card p-1 sm:order-last sm:top-4 sm:max-h-[calc(100vh-2rem)] sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto"
+        >
           {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map((letter) => (
             <button
               key={letter}
@@ -272,7 +279,7 @@ function CustomersPage() {
                   block: "start",
                 })
               }
-              className="flex h-7 w-8 items-center justify-center rounded text-xs font-medium text-primary hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground/40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-sm font-medium text-primary hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground/40 sm:h-7 sm:w-10"
             >
               {letter}
             </button>
@@ -287,7 +294,7 @@ function CustomersPage() {
                   block: "start",
                 })
               }
-              className="flex h-7 w-8 items-center justify-center rounded text-xs font-medium text-primary hover:bg-accent"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-sm font-medium text-primary hover:bg-accent sm:h-7 sm:w-10"
             >
               #
             </button>
