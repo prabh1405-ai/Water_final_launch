@@ -23,11 +23,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let sessionInitialized = false;
+    let activeUserId: string | null = null;
 
     async function applySession(nextSession: Session | null) {
-      const version = ++requestVersion.current;
+      const nextUserId = nextSession?.user.id ?? null;
+      const shouldLoadData = !sessionInitialized || activeUserId !== nextUserId;
       setSession(nextSession);
       setAuthReady(true);
+
+      if (!shouldLoadData) return;
+
+      sessionInitialized = true;
+      activeUserId = nextUserId;
+      const version = ++requestVersion.current;
       setDataError("");
 
       if (!nextSession) {
