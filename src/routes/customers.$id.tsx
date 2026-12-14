@@ -20,11 +20,13 @@ import { DatePicker } from "@/components/DatePicker";
 import { ExportExcel } from "@/components/ExportExcel";
 import { PageNav } from "@/components/PageNav";
 import {
+  BOX_SIZES,
   RATES,
   cansWith,
   customerTxns,
   deleteTxn,
   currentTime,
+  isBoxSize,
   pendingFor,
   rupees,
   shortDate,
@@ -36,6 +38,7 @@ import {
   useData,
   useHydratedToday,
   type Customer,
+  type BoxSize,
   type Txn,
 } from "@/lib/store";
 
@@ -80,6 +83,8 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
   const [date, setDate] = useState(txn.date);
   const [cans, setCans] = useState(String(txn.cans ?? 0));
   const [returned, setReturned] = useState(String(txn.cansReturned ?? 0));
+  const [boxSize, setBoxSize] = useState<BoxSize | null>(txn.boxSize ?? null);
+  const [boxCount, setBoxCount] = useState(String(txn.boxCount ?? ""));
   const [currentStock, setCurrentStock] = useState(
     txn.currentStock !== undefined ? String(txn.currentStock) : "",
   );
@@ -100,6 +105,11 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
       const r = Number(rate);
       const ret = Math.max(0, Math.floor(Number(returned || 0)));
       const a = Math.max(0, Math.floor(Number(amount || 0)));
+      const boxes = Math.max(0, Math.floor(Number(boxCount || 0)));
+      if ((boxSize && boxes === 0) || (!boxSize && boxes > 0)) {
+        toast.error("Choose a box size and enter its count, or leave both empty");
+        return;
+      }
       const originalReturned = txn.cansReturned ?? 0;
       const originalCans = txn.cans ?? 0;
       const netChange = n - originalCans - (ret - originalReturned);
@@ -107,8 +117,8 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
         toast.error(`Cannot set returns to ${ret} — customer would have negative cans`);
         return;
       }
-      if (n === 0 && ret === 0 && a <= 0) {
-        toast.error("Enter cans, returns, or an amount");
+      if (n === 0 && ret === 0 && a <= 0 && boxes === 0) {
+        toast.error("Enter cans, returns, box details, or an amount");
         return;
       }
       const patch: Partial<{
@@ -119,6 +129,8 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
         amount: number;
         cansReturned: number;
         currentStock: number;
+        boxSize: BoxSize | null;
+        boxCount: number | null;
       }> = {
         date,
         createdAt,
@@ -126,6 +138,8 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
         rate: r,
         amount: a,
         cansReturned: ret,
+        boxSize: boxes > 0 ? boxSize : null,
+        boxCount: boxes > 0 ? boxes : null,
       };
       if (currentStock) {
         patch.currentStock = Math.max(0, Math.floor(Number(currentStock || 0)));
@@ -207,6 +221,42 @@ function EditTxnDialog({ txn, onClose }: { txn: Txn; onClose: () => void }) {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Litre quantity (optional)</Label>
+                  <Select
+                    value={boxSize ?? "none"}
+                    onValueChange={(value) => {
+                      if (value === "none") setBoxSize(null);
+                      else if (isBoxSize(value)) setBoxSize(value);
+                    }}
+                  >
+                    <SelectTrigger className="h-11 w-full">
+                      <SelectValue placeholder="No boxes" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No boxes</SelectItem>
+                      {BOX_SIZES.map((size) => (
+                        <SelectItem key={size} value={size}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="e-box-count">Box count (optional, not priced)</Label>
+                  <Input
+                    id="e-box-count"
+                    inputMode="numeric"
+                    className="h-11"
+                    placeholder="0"
+                    value={boxCount}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setBoxCount(e.target.value.replace(/[^0-9]/g, ""))}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
@@ -830,6 +880,7 @@ function CustomerLedger() {
               <th className="px-4 py-3 font-medium">Day</th>
               <th className="px-4 py-3 text-right font-medium">Cans delivered</th>
               <th className="px-4 py-3 text-right font-medium">Cans returned</th>
+              <th className="px-4 py-3 text-right font-medium">Boxes</th>
               <th className="px-4 py-3 text-right font-medium">Rate</th>
               <th className="px-4 py-3 text-right font-medium">Delivery charge</th>
               <th className="px-4 py-3 text-right font-medium">Action</th>
@@ -857,6 +908,9 @@ function CustomerLedger() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{txn.cans ?? 0}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{txn.cansReturned ?? 0}</td>
+                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                    {txn.boxSize && txn.boxCount ? `${txn.boxCount} × ${txn.boxSize}` : "—"}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
                     {txn.rate ? `₹${txn.rate}` : "—"}
                   </td>
@@ -875,7 +929,7 @@ function CustomerLedger() {
             })}
             {deliveredRows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                   No deliveries recorded in this date range
                 </td>
               </tr>
@@ -900,6 +954,7 @@ function CustomerLedger() {
               <th className="px-4 py-3 font-medium">Entry type</th>
               <th className="px-4 py-3 text-right font-medium">Cans delivered</th>
               <th className="px-4 py-3 text-right font-medium">Cans returned</th>
+              <th className="px-4 py-3 text-right font-medium">Boxes</th>
               <th className="px-4 py-3 text-right font-medium">Current stock</th>
               <th className="px-4 py-3 text-right font-medium">Rate</th>
               <th className="px-4 py-3 text-right font-medium">Delivery charge</th>
@@ -962,6 +1017,11 @@ function CustomerLedger() {
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                    {delivery?.boxSize && delivery.boxCount
+                      ? `${delivery.boxCount} × ${delivery.boxSize}`
+                      : "—"}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {delivery?.currentStock !== undefined ? (
@@ -1031,7 +1091,7 @@ function CustomerLedger() {
             })}
             {ledgerRows.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={12} className="px-4 py-8 text-center text-muted-foreground">
                   No entries or payments recorded yet
                 </td>
               </tr>
@@ -1043,6 +1103,7 @@ function CustomerLedger() {
                 <td colSpan={3} className="px-4 py-3">Total</td>
                 <td className="px-4 py-3 text-right tabular-nums">{totals.cansDelivered}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{totals.cansReturned}</td>
+                <td className="px-4 py-3 text-right">—</td>
                 <td className="px-4 py-3 text-right">—</td>
                 <td className="px-4 py-3 text-right">—</td>
                 <td className="px-4 py-3 text-right tabular-nums">{rupees(totals.deliveryAmount)}</td>

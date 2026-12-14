@@ -15,6 +15,9 @@ export type Customer = {
   notes?: string;
 };
 
+export const BOX_SIZES = ["300 ml", "500 ml", "1 ltr", "2 ltr", "5 ltr"] as const;
+export type BoxSize = (typeof BOX_SIZES)[number];
+
 export type Txn = {
   id: string;
   customerId: string;
@@ -25,9 +28,15 @@ export type Txn = {
   cansReturned?: number;
   currentStock?: number;
   rate?: number;
+  boxSize?: BoxSize | null;
+  boxCount?: number | null;
   amount: number; // delivery amount or payment amount (always positive)
   createdAt: number;
 };
+
+export function isBoxSize(value: string): value is BoxSize {
+  return BOX_SIZES.some((size) => size === value);
+}
 
 export type Expense = {
   id: string;

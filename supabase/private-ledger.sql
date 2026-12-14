@@ -38,6 +38,10 @@ create table if not exists public.ledger_transactions (
     on delete cascade
 );
 
+alter table public.ledger_transactions
+  add column if not exists "boxSize" text,
+  add column if not exists "boxCount" integer;
+
 create table if not exists public.ledger_expenses (
   user_id uuid not null references auth.users (id) on delete cascade,
   id text not null,

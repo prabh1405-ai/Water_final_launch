@@ -1,5 +1,5 @@
-import type { Customer, Data, Txn } from "@/lib/store";
-import { sortTxns } from "@/lib/store";
+import type { Customer, Data } from "@/lib/store";
+import { sortTxns, transactionEntries } from "@/lib/store";
 
 const HEADERS = [
   "Heading",
@@ -7,12 +7,14 @@ const HEADERS = [
   "Day",
   "Company Name",
   "No. of Cans",
+  "Boxes",
   "Price",
-  "Amount",
+  "Delivery Charge",
+  "Payment Received",
   "Total Pending",
 ];
 
-const WIDTHS = [18, 14, 12, 26, 12, 10, 14, 16];
+const WIDTHS = [18, 14, 12, 26, 12, 18, 10, 14, 16, 16];
 
 function longDate(iso: string) {
   const d = new Date(`${iso}T00:00:00`);
@@ -79,47 +81,49 @@ export function companyRows(
   let totalCans = 0;
   let totalDelivery = 0;
   let totalPayment = 0;
+  const entries = transactionEntries(periodTxns);
 
   const openingLabel = startDate ? `Opening Pending (${longDate(startDate)})` : "Opening Pending";
   const rows: Row[] = [
-    [openingLabel, "", "", customer.name, 0, 0, 0, pending],
+    [openingLabel, "", "", customer.name, 0, "", 0, 0, 0, pending],
   ];
 
-  for (const t of periodTxns) {
-    if (t.type === "delivery") {
-      const cans = t.cans ?? 0;
-      const price = t.rate ?? 0;
-      const amount = t.amount;
-      pending += amount;
-      totalCans += cans;
-      totalDelivery += amount;
-      rows.push([
-        "Delivery",
-        longDate(t.date),
-        dayName(t.date),
-        customer.name,
-        cans,
-        price,
-        amount,
-        pending,
-      ]);
-    } else {
-      pending -= t.amount;
-      totalPayment += t.amount;
-      rows.push([
-        "Payment",
-        longDate(t.date),
-        dayName(t.date),
-        customer.name,
-        0,
-        0,
-        -t.amount,
-        pending,
-      ]);
-    }
+  for (const entry of entries) {
+    const delivery = entry.delivery;
+    const payment = entry.payment;
+    const cans = delivery?.cans ?? 0;
+    const deliveryAmount = delivery?.amount ?? 0;
+    const paymentAmount = payment?.amount ?? 0;
+    pending += deliveryAmount - paymentAmount;
+    totalCans += cans;
+    totalDelivery += deliveryAmount;
+    totalPayment += paymentAmount;
+    rows.push([
+      entry.kind === "mixed" ? "Delivery + Payment" : entry.kind === "payment" ? "Payment" : "Delivery",
+      longDate(entry.date),
+      dayName(entry.date),
+      customer.name,
+      cans,
+      delivery?.boxSize && delivery.boxCount ? `${delivery.boxCount} × ${delivery.boxSize}` : "",
+      delivery?.rate ?? 0,
+      deliveryAmount,
+      paymentAmount,
+      pending,
+    ]);
   }
 
-  rows.push(["TOTAL", "", "", customer.name, totalCans, "", totalDelivery, pending]);
+  rows.push([
+    "TOTAL",
+    "",
+    "",
+    customer.name,
+    totalCans,
+    "",
+    "",
+    totalDelivery,
+    totalPayment,
+    pending,
+  ]);
   return rows;
 }
 
@@ -167,7 +171,7 @@ export async function exportLedgerExcel(
 
     for (const r of companyRows(data, customer, endDate, startDate)) {
       const row = ws.addRow(r);
-      [5, 6, 7, 8].forEach((i) => {
+      [5, 6, 7, 8, 9, 10].forEach((i) => {
         row.getCell(i).numFmt = "#,##0";
       });
     }

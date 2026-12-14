@@ -15,10 +15,12 @@ import { CompanySelect } from "@/components/CompanySelect";
 import { ExportExcel } from "@/components/ExportExcel";
 import { QtyStepper } from "@/components/QtyStepper";
 import {
+  BOX_SIZES,
   RATES,
   addTxns,
   cansWith,
   currentTime,
+  isBoxSize,
   pendingFor,
   rupees,
   sameTransactionEntry,
@@ -28,6 +30,7 @@ import {
   transactionEntryKinds,
   useData,
   useHydratedToday,
+  type BoxSize,
 } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +48,8 @@ export function DeliveryForm({
   const [customerId, setCustomerId] = useState<string | null>(lockedCustomerId ?? null);
   const [cansIn, setCansIn] = useState(0);
   const [cansOut, setCansOut] = useState(0);
+  const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
+  const [boxCount, setBoxCount] = useState("");
   const [rate, setRate] = useState(30);
   const [payNow, setPayNow] = useState("");
 
@@ -64,6 +69,7 @@ export function DeliveryForm({
 
   const amount = cansIn * rate;
   const payment = Math.max(0, Math.floor(Number(payNow || 0)));
+  const parsedBoxCount = Math.max(0, Math.floor(Number(boxCount || 0)));
 
   async function save() {
     if (!customerId) {
@@ -75,8 +81,12 @@ export function DeliveryForm({
       toast.error("Enter a valid date");
       return;
     }
-    if (cansIn < 1 && payment <= 0 && cansOut <= 0) {
-      toast.error("Enter number of cans or payment amount");
+    if ((boxSize && parsedBoxCount === 0) || (!boxSize && parsedBoxCount > 0)) {
+      toast.error("Choose a box size and enter its count, or leave both empty");
+      return;
+    }
+    if (cansIn < 1 && payment <= 0 && cansOut <= 0 && parsedBoxCount === 0) {
+      toast.error("Enter cans, box details, or a payment amount");
       return;
     }
     if (cansOut > 0 && cansOut > currentCans + cansIn) {
@@ -86,7 +96,7 @@ export function DeliveryForm({
       return;
     }
     const transactions: Parameters<typeof addTxns>[0] = [];
-    if (cansIn > 0 || cansOut > 0) {
+    if (cansIn > 0 || cansOut > 0 || parsedBoxCount > 0) {
       transactions.push({
         customerId,
         date,
@@ -94,6 +104,8 @@ export function DeliveryForm({
         cans: cansIn,
         ...(cansOut > 0 ? { cansReturned: cansOut } : {}),
         rate,
+        boxSize,
+        boxCount: parsedBoxCount || null,
         amount,
       });
     }
@@ -110,11 +122,14 @@ export function DeliveryForm({
     const messages: string[] = [];
     if (cansIn > 0) messages.push(`${cansIn} in (${rupees(amount)})`);
     if (cansOut > 0) messages.push(`${cansOut} out`);
+    if (parsedBoxCount > 0 && boxSize) messages.push(`${parsedBoxCount} box(es) of ${boxSize}`);
     if (payment > 0) messages.push(`payment ${rupees(payment)}`);
     toast.success(`Saved: ${messages.join(" + ")}`);
 
     setCansIn(0);
     setCansOut(0);
+    setBoxSize(null);
+    setBoxCount("");
     setPayNow("");
     if (!lockedCustomerId) setCustomerId(null);
     onSaved?.();
@@ -298,6 +313,43 @@ export function DeliveryForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
+          <Label>Litre quantity (optional)</Label>
+          <Select
+            value={boxSize ?? "none"}
+            onValueChange={(value) => {
+              if (value === "none") setBoxSize(null);
+              else if (isBoxSize(value)) setBoxSize(value);
+            }}
+          >
+            <SelectTrigger className="h-11 w-full">
+              <SelectValue placeholder="No boxes" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No boxes</SelectItem>
+              {BOX_SIZES.map((size) => (
+                <SelectItem key={size} value={size}>
+                  {size}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="d-box-count">Box count (optional, not priced)</Label>
+          <Input
+            id="d-box-count"
+            inputMode="numeric"
+            className="h-11"
+            placeholder="0"
+            value={boxCount}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setBoxCount(e.target.value.replace(/[^0-9]/g, ""))}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
           <Label>Rate per can</Label>
           <Select value={String(rate)} onValueChange={(v) => setRate(Number(v))}>
             <SelectTrigger className="h-11 w-full">
@@ -378,6 +430,12 @@ export function DeliveryForm({
               <span className="font-medium text-sky-600 dark:text-sky-400">−{cansOut} empties</span>
             </div>
           )}
+          {parsedBoxCount > 0 && boxSize && (
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Boxes ({boxSize})</span>
+              <span className="font-medium text-foreground">{parsedBoxCount} (not priced)</span>
+            </div>
+          )}
           {amount > 0 && payment > 0 && (
             <div className="flex justify-between text-xs text-muted-foreground border-t border-dashed border-border pt-1.5">
               <span>Total with today's delivery</span>
@@ -417,6 +475,12 @@ export function DeliveryForm({
             </span>
             <span className="text-lg font-semibold">{rupees(amount)}</span>
           </div>
+          {parsedBoxCount > 0 && boxSize && (
+            <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+              <span>Boxes ({boxSize})</span>
+              <span>{parsedBoxCount} (not priced)</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -451,6 +515,7 @@ export function DeliveryForm({
                     <th className="px-3 py-2 font-medium">Time</th>
                     <th className="px-3 py-2 font-medium">Type</th>
                     <th className="px-3 py-2 text-right font-medium">Cans (in / out)</th>
+                    <th className="px-3 py-2 text-right font-medium">Boxes</th>
                     <th className="px-3 py-2 text-right font-medium">Today Charge</th>
                     <th className="px-3 py-2 text-right font-medium">Amount Received</th>
                     <th className="px-3 py-2 text-right font-medium" />
@@ -537,6 +602,13 @@ export function DeliveryForm({
                                 <span className="text-muted-foreground">0</span>
                               )}
                             </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                          {tDel?.boxSize && tDel.boxCount ? (
+                            `${tDel.boxCount} × ${tDel.boxSize}`
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
                           )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums font-medium whitespace-nowrap align-middle">

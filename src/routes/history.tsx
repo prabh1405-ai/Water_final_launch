@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { ExportExcel } from "@/components/ExportExcel";
 import { PageNav } from "@/components/PageNav";
-import { rupees, shortDate, sortTxns, useData, useHydratedToday } from "@/lib/store";
+import { rupees, shortDate, transactionEntries, useData, useHydratedToday } from "@/lib/store";
 
 export const Route = createFileRoute("/history")({
   head: () => ({
@@ -74,19 +74,19 @@ function HistoryPage() {
       list = list.filter((t) => t.customerId === company);
     }
     list = list.filter((t) => t.date >= range.start && t.date <= range.end);
-    return sortTxns(list)
+    return transactionEntries(list)
       .reverse()
-      .map((t) => ({
-        t,
-        name: data.customers.find((c) => c.id === t.customerId)?.name ?? "—",
+      .map((entry) => ({
+        entry,
+        name: data.customers.find((c) => c.id === entry.customerId)?.name ?? "—",
       }));
   }, [data, range, company]);
 
   const totals = rows.reduce(
-    (acc, { t }) => ({
-      cans: acc.cans + (t.cans ?? 0),
-      delivery: acc.delivery + (t.type === "delivery" ? t.amount : 0),
-      payment: acc.payment + (t.type === "payment" ? t.amount : 0),
+    (acc, { entry }) => ({
+      cans: acc.cans + (entry.delivery?.cans ?? 0),
+      delivery: acc.delivery + (entry.delivery?.amount ?? 0),
+      payment: acc.payment + (entry.payment?.amount ?? 0),
     }),
     { cans: 0, delivery: 0, payment: 0 },
   );
@@ -241,30 +241,46 @@ function HistoryPage() {
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="px-4 py-3 font-medium">Date</th>
               <th className="px-4 py-3 font-medium">Company</th>
-              <th className="px-4 py-3 text-right font-medium">Cans</th>
+              <th className="px-4 py-3 text-right font-medium">In / out</th>
+              <th className="px-4 py-3 text-right font-medium">Boxes</th>
               <th className="px-4 py-3 text-right font-medium">Rate</th>
               <th className="px-4 py-3 text-right font-medium">Delivery</th>
               <th className="px-4 py-3 text-right font-medium">Payment</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ t, name }) => (
-              <tr key={t.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3 whitespace-nowrap">{shortDate(t.date)}</td>
-                <td className="px-4 py-3">{name}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{t.cans ?? "—"}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{t.rate ? `₹${t.rate}` : "—"}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {t.type === "delivery" ? rupees(t.amount) : "—"}
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {t.type === "payment" ? rupees(t.amount) : "—"}
-                </td>
-              </tr>
-            ))}
+            {rows.map(({ entry, name }) => {
+              const delivery = entry.delivery;
+              const payment = entry.payment;
+              return (
+                <tr key={entry.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3 whitespace-nowrap">{shortDate(entry.date)}</td>
+                  <td className="px-4 py-3">{name}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {delivery
+                      ? `${delivery.cans ?? 0} / ${delivery.cansReturned ?? 0}`
+                      : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {delivery?.boxSize && delivery.boxCount
+                      ? `${delivery.boxCount} × ${delivery.boxSize}`
+                      : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {delivery?.rate ? `₹${delivery.rate}` : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {delivery ? rupees(delivery.amount) : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {payment ? rupees(payment.amount) : "—"}
+                  </td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No transactions in this period
                 </td>
               </tr>
